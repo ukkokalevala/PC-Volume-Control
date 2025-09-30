@@ -1,0 +1,71 @@
+#include <BleKeyboard.h> // install NimBLE-Arduino by h2zero 
+// be sure of all the BLE Keyboard library has all the dependency
+// Use Arduino IDE Library Manager (Recommended)
+// In Arduino IDE, go to Sketch → Include Library → Manage Libraries
+// Search for "BLE Keyboard"
+// Install the official "ESP32-BLE-Keyboard" library by T-vK
+// This should automatically install dependencies
+
+BleKeyboard bleKeyboard("ESP32 Volume Knob", "ESP32C3", 100);
+
+// Rotary encoder pins
+#define ENCODER_CLK 4
+#define ENCODER_DT 5
+#define ENCODER_SW 6
+
+// Rotary encoder variables
+int lastClkState;
+int currentClkState;
+unsigned long lastButtonPress = 0;
+
+void setup() {
+  Serial.begin(115200);
+  
+  // Set encoder pins as inputs
+  pinMode(ENCODER_CLK, INPUT_PULLUP);
+  pinMode(ENCODER_DT, INPUT_PULLUP);
+  pinMode(ENCODER_SW, INPUT_PULLUP);
+  
+  // Read initial CLK state
+  lastClkState = digitalRead(ENCODER_CLK);
+  
+  Serial.println(" Rotary Volume Controller Starting...");
+  bleKeyboard.begin();
+}
+
+void loop() {
+  if (bleKeyboard.isConnected()) {
+    // Read rotary encoder rotation
+    currentClkState = digitalRead(ENCODER_CLK);
+    
+    // Detect rotation
+    if (currentClkState != lastClkState) {
+      // If CLK state changed, encoder is rotating
+      if (digitalRead(ENCODER_DT) != currentClkState) {
+        // Clockwise rotation - Volume Up
+        Serial.println("Volume Up");
+        bleKeyboard.write(KEY_MEDIA_VOLUME_UP);
+      } else {
+        // Counter-clockwise rotation - Volume Down
+        Serial.println("Volume Down");
+        bleKeyboard.write(KEY_MEDIA_VOLUME_DOWN);
+      }
+    }
+    lastClkState = currentClkState;
+
+    // Read push button (Mute)
+    if (digitalRead(ENCODER_SW) == LOW) {
+      if (millis() - lastButtonPress > 300) {
+        Serial.println(" Mute Toggle");
+        bleKeyboard.write(KEY_MEDIA_MUTE);
+        lastButtonPress = millis();
+      }
+    }
+    
+  } else {
+    Serial.println("Waiting for BLE connection...");
+    delay(1000);
+  }
+  
+  delay(1); // Small delay for stability
+}
